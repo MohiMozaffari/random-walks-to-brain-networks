@@ -50,7 +50,7 @@ out = Path(__file__).resolve().parent.parent / "assets"; out.mkdir(exist_ok=True
 fig.savefig(out / "cover.png", dpi=170, facecolor=BG)
 
 art = (out / "cover.png").as_uri()
-shoot(f"""<style>{FONTS} body {{ margin: 0; width: 1200px; height: 627px; background: {BG}; color: #fff; display: flex; align-items: center; font-family: 'IBM Plex Sans' }}
-.t {{ width: 500px; padding: 0 30px 0 56px; box-sizing: border-box }} h1 {{ font: 700 53px/1.08 'Space Grotesk'; margin: 0 0 24px; letter-spacing: -1px }}
-p {{ font-size: 25px; line-height: 1.4; margin: 0 0 30px; color: #e4d8ff }} b {{ font: 500 21px 'Space Grotesk'; color: {INK} }} img {{ width: 660px }}</style>
+shoot(f"""<style>{FONTS} body {{ margin: 0; width: 1200px; height: 627px; background: {BG}; color: #fff; display: flex; align-items: center; font-family: 'Nunito' }}
+.t {{ width: 500px; padding: 0 30px 0 56px; box-sizing: border-box }} h1 {{ font: 600 47px/1.15 'Poppins'; margin: 0 0 24px; letter-spacing: -.5px }}
+p {{ font-size: 25px; line-height: 1.4; margin: 0 0 30px; color: #e4d8ff }} b {{ font: 500 21px 'Poppins'; color: {INK} }} img {{ width: 660px }}</style>
 <div class=t><h1>From Random Walks to Brain Networks</h1><p>Nine hands-on Python projects. Write the code, run the experiment.</p><b>Free and open source</b></div><img src="{art}">""", out / "banner.png")
