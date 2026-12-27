@@ -1,0 +1,78 @@
+title: Warm-up: the drunkard's walk
+minutes: 30
+level: Beginner
+needs: loops, functions, NumPy arrays
+concept: randomness, averages, scaling
+origin: Computational-Physics, exercise set 7
+url: https://github.com/MohiMozaffari/Computational-Physics
+@@md
+A walker flips a coin before every step: heads goes right, tails goes left. After 100 steps, how far from home is the walker?
+
+On average, nowhere. Left and right cancel out. But if you watch one walker, it is rarely exactly at home. Both statements are true, and the gap between them is what this chapter is about.
+
+This was an exercise in my computational physics course. It is a good first project because the answer can be checked with pen and paper.
+
+**The model**
+
+- Start at position 0.
+- At each step, add +1 or −1 with equal probability.
+- After *n* steps, theory says the mean position is 0 and the mean *squared* position is exactly *n*.
+@@md
+## Exercise 1: many walkers at once
+
+Write a function that returns the positions of many walkers over time. One row per walker, one column per step.
+
+Hint: draw all the steps in one go with `rng.choice([-1, 1], size=...)`, then look up `np.cumsum`.
+@@exercise
+def walk(n_walkers, n_steps, rng):
+    """Positions after each step. Shape: (n_walkers, n_steps)."""
+    steps = rng.choice([-1, 1], size=(n_walkers, n_steps))
+    return np.cumsum(steps, axis=1)
+@@stub
+def walk(n_walkers, n_steps, rng):
+    """Positions after each step. Shape: (n_walkers, n_steps)."""
+    ...  # your code here
+@@check
+check("shape is (walkers, steps)", lambda: walk(5, 20, np.random.default_rng(0)).shape == (5, 20))
+check("first step is +1 or -1", lambda: set(np.abs(walk(50, 3, np.random.default_rng(0))[:, 0])) == {1})
+check("each step changes the position by 1", lambda: np.all(np.abs(np.diff(walk(50, 30, np.random.default_rng(0)), axis=1)) == 1))
+@@md
+## Exercise 2: how far, typically?
+
+Return the mean of the squared position at every step, averaged over walkers.
+@@exercise
+def mean_squared(paths):
+    """Average of position squared, one value per step."""
+    return (paths ** 2).mean(axis=0)
+@@stub
+def mean_squared(paths):
+    """Average of position squared, one value per step."""
+    ...  # your code here
+@@check
+check("works on a tiny example", lambda: np.allclose(mean_squared(np.array([[1, 2], [-1, 0]])), [1, 2]))
+@@md
+## Experiment
+@@code
+rng = np.random.default_rng(1)
+paths = walk(2000, 400, rng)
+n = np.arange(1, 401)
+
+fig, ax = plt.subplots(1, 2, figsize=(10, 3.6))
+ax[0].plot(n, paths[:25].T, lw=0.8, alpha=0.7)
+ax[0].plot(n, np.sqrt(n), "k--"); ax[0].plot(n, -np.sqrt(n), "k--")
+ax[0].set(xlabel="step", ylabel="position", title="25 walkers and ±√n")
+ax[1].plot(n, mean_squared(paths), label="simulation")
+ax[1].plot(n, n, "k--", label="theory: n")
+ax[1].set(xlabel="step", ylabel="mean squared position", title="2000 walkers"); ax[1].legend()
+plt.tight_layout(); plt.show()
+print("mean position at the end:", paths[:, -1].mean())
+@@question
+A walker needs about 100 steps to get typically 10 units away. Roughly how many steps for 20 units?
+@@answer
+About 400. The typical distance grows like √n, so twice the distance costs four times the steps.
+@@question
+Run the experiment with 20 walkers instead of 2000. What happens to the right-hand plot, and why?
+@@answer
+The curve gets much noisier and can sit well away from the line. The theory is about the average over infinitely many walkers. Averaging fewer of them leaves a larger random error, which shrinks like 1/√(number of walkers).
+@@md
+**Go further.** Give the coin a bias: step right with probability 0.55. Find the step number at which the drift becomes larger than the random spread.

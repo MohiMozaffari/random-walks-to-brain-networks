@@ -1,0 +1,171 @@
+title: The shape of a brain network
+minutes: 90
+level: Advanced
+needs: chapter 3, matrices
+concept: persistent homology, Betti curves
+origin: M.Sc. thesis and NeuroPHorm
+url: https://github.com/MohiMozaffari/NeuroPHorm
+@@md
+People often ask me what topology has to do with brains. This chapter is my answer.
+
+In resting-state fMRI you get one signal for each brain region. Correlate every pair of signals and you have a network. The usual next step is to pick a threshold and keep only strong links. But which threshold? Two reasonable choices can give two different stories.
+
+*Persistent homology* avoids the choice. It uses every threshold, from strict to loose, and records what appears and disappears on the way. My M.Sc. thesis used it on networks from the autism dataset ABIDE, and I later put the tools into a Python package, NeuroPHorm. Here you build the core yourself, on made-up signals, so you can see there is no magic inside.
+
+**The idea**
+
+- Turn correlation into distance: `d = 1 − correlation`. Similar regions are close.
+- Slowly raise a distance `r`. Whenever two regions are closer than `r`, connect them. Three regions that are all connected get a filled triangle.
+- **Betti-0** counts separate pieces. **Betti-1** counts loops with an empty middle.
+- Draw both numbers against `r`. Those are the *Betti curves*.
+@@md
+## Exercise 1: from correlation to distance
+@@exercise
+def to_distance(corr):
+    d = 1 - corr
+    np.fill_diagonal(d, 0)
+    return d
+@@stub
+def to_distance(corr):
+    ...  # your code here
+@@check
+check("perfect correlation is distance 0, opposite is 2", lambda: np.allclose(to_distance(np.array([[1., -1.], [-1., 1.]])), [[0, 2], [2, 0]]))
+@@md
+## Exercise 2: count the pieces
+
+Return the number of connected pieces when all pairs with `d ≤ r` are joined. You solved nearly the same problem in chapter 3, when you poured water through a rock.
+@@exercise
+def betti0(d, r):
+    left = set(range(len(d)))
+    pieces = 0
+    while left:
+        pieces += 1
+        todo = [left.pop()]
+        while todo:
+            i = todo.pop()
+            near = {j for j in left if d[i, j] <= r}
+            left -= near
+            todo.extend(near)
+    return pieces
+@@stub
+def betti0(d, r):
+    ...  # your code here
+@@check
+line = np.abs(np.subtract.outer([0., 1., 2., 10.], [0., 1., 2., 10.]))
+check("nothing joined yet", lambda: betti0(line, 0.5) == 4)
+check("three close points and a far one", lambda: betti0(line, 1) == 2)
+check("everything joined", lambda: betti0(line, 8) == 1)
+@@md
+## Exercise 3: count the holes
+
+A loop counts as a hole only if triangles don't fill it. Linear algebra does the counting. Write down two tables:
+
+- `D1`, one column per edge: −1 at its first point, +1 at its second.
+- `D2`, one column per triangle (a, b, c): +1 for edge (a, b), +1 for edge (b, c), −1 for edge (a, c).
+
+Then **Betti-1 = number of edges − rank(D1) − rank(D2)**. The tables are ready. You write the last line.
+@@exercise
+from itertools import combinations
+
+def boundary_tables(d, r):
+    n = len(d)
+    edges = [(a, b) for a, b in combinations(range(n), 2) if d[a, b] <= r]
+    index = {e: k for k, e in enumerate(edges)}
+    triangles = [t for t in combinations(range(n), 3) if all(e in index for e in combinations(t, 2))]
+    D1 = np.zeros((n, len(edges)))
+    for k, (a, b) in enumerate(edges):
+        D1[a, k], D1[b, k] = -1, 1
+    D2 = np.zeros((len(edges), len(triangles)))
+    for k, (a, b, c) in enumerate(triangles):
+        D2[index[a, b], k] = D2[index[b, c], k] = 1
+        D2[index[a, c], k] = -1
+    return D1, D2
+
+def rank(M):
+    return int(np.linalg.matrix_rank(M)) if M.size else 0
+
+def betti1(d, r):
+    D1, D2 = boundary_tables(d, r)
+    return D1.shape[1] - rank(D1) - rank(D2)
+@@stub
+from itertools import combinations
+
+def boundary_tables(d, r):
+    n = len(d)
+    edges = [(a, b) for a, b in combinations(range(n), 2) if d[a, b] <= r]
+    index = {e: k for k, e in enumerate(edges)}
+    triangles = [t for t in combinations(range(n), 3) if all(e in index for e in combinations(t, 2))]
+    D1 = np.zeros((n, len(edges)))
+    for k, (a, b) in enumerate(edges):
+        D1[a, k], D1[b, k] = -1, 1
+    D2 = np.zeros((len(edges), len(triangles)))
+    for k, (a, b, c) in enumerate(triangles):
+        D2[index[a, b], k] = D2[index[b, c], k] = 1
+        D2[index[a, c], k] = -1
+    return D1, D2
+
+def rank(M):
+    return int(np.linalg.matrix_rank(M)) if M.size else 0
+
+def betti1(d, r):
+    D1, D2 = boundary_tables(d, r)
+    ...  # your code here
+@@check
+def distances(points):
+    points = np.asarray(points, float)
+    return np.linalg.norm(points[:, None] - points[None], axis=-1)
+
+square = distances([(0, 0), (1, 0), (1, 1), (0, 1)])
+angles = np.linspace(0, 2 * np.pi, 12, endpoint=False)
+circle = distances(np.c_[np.cos(angles), np.sin(angles)])
+check("a square has one hole", lambda: betti1(square, 1.1) == 1)
+check("its diagonals fill the hole", lambda: betti1(square, 1.5) == 0)
+check("twelve points on a circle: one hole", lambda: betti1(circle, 0.6) == 1)
+check("no edges, no holes", lambda: betti1(square, 0.5) == 0)
+@@md
+## Experiment: modules leave a mark
+
+We make a toy brain with 24 regions in 3 modules. Regions in one module share part of their signal. For comparison we shuffle the links of the same network: the same 276 correlations, in random places.
+@@code
+rng = np.random.default_rng(8)
+
+def toy_brain(strength, rng, n_modules=3, per_module=8, n_times=200):
+    """Correlation matrix of signals that share a common part inside each module."""
+    module = np.repeat(np.arange(n_modules), per_module)
+    shared = rng.normal(size=(n_modules, n_times))
+    own = rng.normal(size=(len(module), n_times))
+    return np.corrcoef(np.sqrt(strength) * shared[module] + np.sqrt(1 - strength) * own)
+
+def shuffle_links(corr, rng):
+    out = np.eye(len(corr))
+    a, b = np.triu_indices(len(corr), 1)
+    out[a, b] = out[b, a] = rng.permutation(corr[a, b])
+    return out
+
+brain = toy_brain(0.5, rng)
+mixed = shuffle_links(brain, rng)
+rs = np.linspace(0, 1.3, 53)
+
+fig, ax = plt.subplots(1, 4, figsize=(13, 3.3))
+for a, m, name in zip(ax, [brain, mixed], ["toy brain", "same links, shuffled"]):
+    a.imshow(m, cmap="RdBu_r", vmin=-1, vmax=1); a.set_title(name); a.axis("off")
+for m, name in [(brain, "toy brain"), (mixed, "shuffled")]:
+    d = to_distance(m)
+    ax[2].plot(rs, [betti0(d, r) for r in rs], label=name)
+    ax[3].plot(rs, [betti1(d, r) for r in rs], label=name)
+ax[2].set(title="Betti-0: pieces", xlabel="distance r"); ax[3].set(title="Betti-1: holes", xlabel="distance r"); ax[2].legend()
+plt.tight_layout(); plt.show()
+@@question
+The Betti-0 curve of the toy brain stops for a while at 3. What is it telling you?
+@@answer
+There are three groups that are tight inside and far from each other. The length of the flat part says how clearly separated they are. You found the modules without choosing a threshold and without telling the program how many to look for.
+@@question
+Both networks contain exactly the same correlation values. Why do the curves differ?
+@@answer
+Only the arrangement differs, and that is what topology sees. The average correlation or the histogram of link strengths would be identical for the two.
+@@question
+Name one choice that is still hidden in this "choice-free" method.
+@@answer
+There are several: which brain regions to use, how to measure correlation, and how to turn it into distance. With 1 − correlation, a strong negative correlation counts as very far. With 1 − |correlation| it counts as close, and the curves change.
+@@md
+**Go further.** Do the same with [NeuroPHorm](https://github.com/MohiMozaffari/NeuroPHorm). It ships example matrices for two groups, and it goes on to persistence diagrams, entropy and distances between networks.

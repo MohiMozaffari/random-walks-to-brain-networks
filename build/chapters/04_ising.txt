@@ -1,0 +1,128 @@
+title: The Ising model: how a magnet forgets
+minutes: 75
+level: Intermediate
+needs: 2D arrays, probability, chapter 2
+concept: energy, temperature, phase transitions
+origin: 2D-Ising-Model-Simulation, 2D_Ising_Simulation_CPP
+url: https://github.com/MohiMozaffari/2D-Ising-Model-Simulation
+@@md
+Heat a magnet enough and it stops being a magnet. It doesn't fade slowly to zero. It holds on, and then near one temperature it lets go.
+
+The Ising model is the simplest model that does this. I have written it twice, once in Python and once in C++. The code is short, and almost everything you learn from it comes back in later chapters.
+
+**The model**
+
+- Every cell holds a spin, +1 or −1.
+- Each pair of side-by-side spins adds −1 to the energy if they agree and +1 if they don't.
+- Heat adds disorder. A flip that costs energy `dE` is accepted with probability `exp(−dE/T)`. A flip that lowers the energy is always accepted. This is the *Metropolis* rule.
+@@md
+## Exercise 1: the price of a flip
+
+Return how much the total energy changes if the spin at `(r, c)` flips. Use the four side neighbours and wrap around at the edges.
+
+Do it on paper first. If all four neighbours agree with the spin, four pairs go from −1 to +1.
+@@exercise
+def flip_cost(spins, r, c):
+    N = len(spins)
+    around = (spins[(r - 1) % N, c] + spins[(r + 1) % N, c]
+              + spins[r, (c - 1) % N] + spins[r, (c + 1) % N])
+    return 2 * spins[r, c] * around
+@@stub
+def flip_cost(spins, r, c):
+    ...  # your code here
+@@check
+def energy(spins):
+    return -np.sum(spins * np.roll(spins, 1, 0)) - np.sum(spins * np.roll(spins, 1, 1))
+
+def cost_matches():
+    s = np.random.default_rng(0).choice([-1, 1], (6, 6))
+    for r in range(6):
+        for c in range(6):
+            t = s.copy(); t[r, c] *= -1
+            if flip_cost(s, r, c) != energy(t) - energy(s):
+                return False
+    return True
+
+check("a lone flip in an ordered grid costs 8", lambda: flip_cost(np.ones((5, 5), int), 0, 0) == 8)
+check("agrees with the full energy everywhere", cost_matches)
+@@md
+## Exercise 2: accept or reject?
+
+`u` is a random number between 0 and 1. Return `True` if the flip should happen.
+@@exercise
+def accept(dE, T, u):
+    return bool(dE <= 0 or u < np.exp(-dE / T))
+@@stub
+def accept(dE, T, u):
+    ...  # your code here
+@@check
+check("downhill is always accepted", lambda: accept(-4, 1.0, 0.999) is True and accept(0, 1.0, 0.999) is True)
+check("uphill is sometimes accepted", lambda: accept(4, 2.0, 0.10) is True and accept(4, 2.0, 0.20) is False)
+@@md
+## Experiment A: three temperatures
+
+This uses your two functions, one spin at a time.
+@@code
+rng = np.random.default_rng(5)
+
+def sweep(spins, T):
+    """Give every spin, on average, one chance to flip."""
+    N = len(spins)
+    for r, c, u in zip(rng.integers(N, size=N*N), rng.integers(N, size=N*N), rng.random(N*N)):
+        if accept(flip_cost(spins, r, c), T, u):
+            spins[r, c] *= -1
+
+fig, ax = plt.subplots(1, 3, figsize=(10, 3.6))
+for a, T in zip(ax, [1.5, 2.27, 4.0]):
+    spins = np.ones((40, 40), int)
+    for _ in range(150):
+        sweep(spins, T)
+    a.imshow(spins, cmap="gray", vmin=-1, vmax=1); a.set(xticks=[], yticks=[], title=f"T = {T}")
+plt.tight_layout(); plt.show()
+@@md
+## Experiment B: measure the transition
+
+To measure many temperatures we need speed. Colour the grid like a chessboard. White cells only have black neighbours, so all white cells can be updated at once, then all black ones. It is the same rule, only faster.
+
+We measure two things: the average size of the magnetisation, and the *susceptibility*, which says how strongly it fluctuates.
+@@code
+def fast_sweep(spins, T, board):
+    for colour in (0, 1):
+        around = (np.roll(spins, 1, 0) + np.roll(spins, -1, 0) + np.roll(spins, 1, 1) + np.roll(spins, -1, 1))
+        flip = (rng.random(spins.shape) < np.exp(-2 * spins * around / T)) & (board == colour)
+        spins[flip] *= -1
+
+def measure(N, T, warm_up=800, samples=3000):
+    board = np.indices((N, N)).sum(axis=0) % 2
+    spins = np.ones((N, N), int)
+    for _ in range(warm_up):
+        fast_sweep(spins, T, board)
+    m = np.empty(samples)
+    for i in range(samples):
+        fast_sweep(spins, T, board)
+        m[i] = abs(spins.mean())
+    return m.mean(), N * N * m.var() / T
+
+Ts = np.linspace(1.6, 3.4, 19)
+Tc = 2 / np.log(1 + np.sqrt(2))
+fig, ax = plt.subplots(1, 2, figsize=(10, 3.8))
+for N in (8, 16, 32):
+    m, chi = np.array([measure(N, T) for T in Ts]).T
+    ax[0].plot(Ts, m, "o-", ms=4, label=f"N = {N}"); ax[1].plot(Ts, chi, "o-", ms=4, label=f"N = {N}")
+for a, name in zip(ax, ["average |magnetisation|", "susceptibility"]):
+    a.axvline(Tc, color="k", ls="--", lw=1, label=f"exact Tc = {Tc:.3f}"); a.set(xlabel="temperature T", ylabel=name)
+ax[0].legend(); plt.tight_layout(); plt.show()
+@@question
+Why do we average |m| and not m?
+@@answer
+Up and down are equally good for the energy. In a finite grid the whole magnet sometimes flips from mostly up to mostly down, so a long average of m drifts to zero even when the grid is ordered at every moment. The absolute value measures the order without caring about the direction.
+@@question
+The peak of the susceptibility is not exactly at the dashed line. Is something wrong?
+@@answer
+No. The exact Tc belongs to an infinite grid. In a small grid the peak is rounded, and here it sits at a higher temperature. It gets taller and moves towards Tc as N grows, as in chapter 3.
+@@question
+You want the exponent that tells how the magnetisation vanishes near Tc. What goes on the horizontal axis of the log-log plot?
+@@answer
+The distance from the critical point, |T − Tc|, and not T itself. The power law is M ∝ (Tc − T)^β just below Tc, with β = 1/8 for this model. Plotting against log T does not give the exponent.
+@@md
+**Go further.** Start one grid from all-up and one from random spins at the same T. How many sweeps until they have the same energy? Try it at T = 2.27 and at T = 4.

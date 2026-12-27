@@ -1,0 +1,127 @@
+title: Is the difference real?
+minutes: 60
+level: Advanced
+needs: chapter 7 (its functions are given here)
+concept: permutation tests, multiple comparisons
+origin: M.Sc. thesis and NeuroPHorm
+url: https://github.com/MohiMozaffari/TDA-Brain-ASD-Thesis
+@@md
+You have brain networks from two groups of people. You compute a topological number for each person. The averages of the groups differ. Is that a finding, or luck?
+
+Studies of this kind measure many things: several brain networks, several topological features, several age groups. My thesis was like that too. The more you measure, the more often luck looks like a result. This chapter is about not fooling yourself.
+
+**The idea**
+
+- If the groups don't really differ, the labels "A" and "B" mean nothing, and you can shuffle them.
+- Shuffle many times. Each time, compute the difference between the averages.
+- The *p-value* is how often shuffled labels give a difference at least as large as the real one.
+@@md
+## Exercise 1: the permutation test
+
+Return the two-sided p-value for a difference in means. Count the real labelling as one of the shuffles: `(count + 1) / (n + 1)`. That way p is never exactly zero.
+@@exercise
+def permutation_p(a, b, rng, n=1000):
+    values = np.concatenate([a, b])
+    real = abs(np.mean(a) - np.mean(b))
+    count = 0
+    for _ in range(n):
+        rng.shuffle(values)
+        if abs(values[:len(a)].mean() - values[len(a):].mean()) >= real - 1e-12:
+            count += 1
+    return (count + 1) / (n + 1)
+@@stub
+def permutation_p(a, b, rng, n=1000):
+    values = np.concatenate([a, b])
+    real = abs(np.mean(a) - np.mean(b))
+    ...  # your code here
+@@check
+check("groups far apart: tiny p", lambda: permutation_p(np.arange(10.), np.arange(10.) + 100, np.random.default_rng(0)) < 0.01)
+check("identical groups: p is 1", lambda: permutation_p(np.ones(8), np.ones(8), np.random.default_rng(0)) == 1)
+check("[1,2,3] against [4,5,6]: p is near 0.1", lambda: abs(permutation_p(np.array([1., 2, 3]), np.array([4., 5, 6]), np.random.default_rng(0), 4000) - 0.1) < 0.02)
+@@md
+## Exercise 2: Holm's correction
+
+With *m* tests, sort the p-values from small to large. Multiply the smallest by *m*, the next by *m − 1*, and so on. A corrected value must never be smaller than the one before it, and never larger than 1. Return them in the original order.
+@@exercise
+def holm(p):
+    p = np.asarray(p, float)
+    order = np.argsort(p)
+    corrected = np.maximum.accumulate(p[order] * np.arange(len(p), 0, -1))
+    out = np.empty(len(p))
+    out[order] = np.minimum(corrected, 1)
+    return out
+@@stub
+def holm(p):
+    p = np.asarray(p, float)
+    order = np.argsort(p)
+    ...  # your code here
+@@check
+check("textbook example", lambda: np.allclose(holm([0.01, 0.04, 0.03]), [0.03, 0.06, 0.06]))
+check("never above 1", lambda: np.allclose(holm([0.5, 0.9]), [1, 1]))
+@@md
+## Experiment A: finding things in noise
+
+Twenty features and two groups of 20 people. All numbers come from the same distribution, so every "discovery" is false. We repeat the whole study 150 times. This cell takes about half a minute.
+@@code
+rng = np.random.default_rng(9)
+
+def null_study(rng, n_features=20, n_people=20):
+    return np.array([permutation_p(rng.normal(size=n_people), rng.normal(size=n_people), rng, 999) for _ in range(n_features)])
+
+studies = [null_study(rng) for _ in range(150)]
+raw = np.mean([p.min() < 0.05 for p in studies])
+fixed = np.mean([holm(p).min() < 0.05 for p in studies])
+print(f"studies with at least one 'discovery', uncorrected: {raw:.0%}")
+print(f"studies with at least one 'discovery', Holm:        {fixed:.0%}")
+print(f"expected without correction: {1 - 0.95**20:.0%}")
+@@md
+## Experiment B: a real difference
+
+Now two groups of toy brains from chapter 7. In group B the regions of a module share less of their signal. For each person we use one number: the sum of the distances at which pieces merge, which is the area under the Betti-0 curve above 1.
+@@code
+def toy_brain(strength, rng, n_modules=3, per_module=8, n_times=200):
+    module = np.repeat(np.arange(n_modules), per_module)
+    shared = rng.normal(size=(n_modules, n_times))
+    own = rng.normal(size=(len(module), n_times))
+    return np.corrcoef(np.sqrt(strength) * shared[module] + np.sqrt(1 - strength) * own)
+
+def merge_total(corr):
+    """Sum of the distances at which separate pieces join (minimum spanning tree)."""
+    d = 1 - corr
+    best, total = d[0].copy(), 0.0
+    outside = np.ones(len(d), bool); outside[0] = False
+    while outside.any():
+        k = np.flatnonzero(outside)[best[outside].argmin()]
+        total += best[k]; outside[k] = False
+        best = np.minimum(best, d[k])
+    return total
+
+def group(mean_strength, n, rng):
+    people = np.clip(rng.normal(mean_strength, 0.08, n), 0.05, 0.95)
+    return np.array([merge_total(toy_brain(s, rng)) for s in people])
+
+A, B = group(0.50, 20, rng), group(0.42, 20, rng)
+p = permutation_p(A, B, rng, 5000)
+plt.figure(figsize=(5, 3.6))
+for x, g in enumerate([A, B]):
+    plt.plot(x + rng.uniform(-0.08, 0.08, len(g)), g, "o", alpha=0.6); plt.plot([x - 0.2, x + 0.2], [g.mean()] * 2, "k-", lw=2)
+plt.xticks([0, 1], ["group A", "group B"]); plt.ylabel("sum of merge distances"); plt.title(f"permutation p = {p:.4f}")
+plt.tight_layout(); plt.show()
+@@question
+In Experiment A nobody cheated. So where do the false discoveries come from?
+@@answer
+From the number of tries. Each test alone is wrong 5% of the time. With twenty chances, about 64% of studies get at least one lucky hit. If only that hit is reported, the reader can't know about the other nineteen.
+@@question
+Suppose we had used 199 shuffles instead of 999, to save time. Holm would then report 0% false discoveries. Why is that not good news?
+@@answer
+With 199 shuffles the smallest possible p-value is 1/200 = 0.005. Holm multiplies it by 20, which gives 0.1. So nothing could ever be significant, not even a huge real effect. The number of shuffles has to fit the number of tests.
+@@question
+In Experiment B the groups differ clearly, yet the points overlap. Could you use this number to say which group one person belongs to?
+@@answer
+Not reliably. A difference between averages and a good prediction for one person are different claims. For the second you need to test predictions on people the method has never seen.
+@@question
+Your corrected p-value is 0.3. Did you show that the groups are the same?
+@@answer
+No. You showed that these data can't tell them apart. With few people, or noisy signals, a real difference can stay hidden. Report the size of the difference and its uncertainty along with p.
+@@md
+**Go further.** Keep the difference between the groups and change the number of people to 8, 20 and 50. For each, run 100 studies. How often is p below 0.05? That number is the *power* of the study.

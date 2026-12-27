@@ -1,0 +1,112 @@
+title: An epidemic on a ring
+minutes: 45
+level: Beginner
+needs: loops, lists, modulo
+concept: infection chains, shortcuts, small worlds
+origin: Simple_Disease_Transmission_Simulation (C++)
+url: https://github.com/MohiMozaffari/Simple_Disease_Transmission_Simulation
+@@md
+People stand in a circle and each one only meets the two people next to them. One of them is ill. Does everybody get it?
+
+My original version is a small C++ program with ten people. Here we write it in Python, make the ring bigger, and then break the ring to see what a few long-distance friendships do.
+
+**The model**
+
+- Every person is `0` (healthy), `1` (ill) or `2` (recovered and immune).
+- In each time step, an ill person infects each healthy neighbour with probability `alpha`.
+- Then the ill person recovers with probability `beta`.
+@@md
+## Exercise 1: who are my neighbours?
+
+Return the neighbours of person `i` on a ring of `size` people. Person 0 and the last person are neighbours, so the ends need care. The `%` operator does it without any `if`.
+@@exercise
+def ring_neighbours(i, size):
+    return [(i - 1) % size, (i + 1) % size]
+@@stub
+def ring_neighbours(i, size):
+    ...  # your code here
+@@check
+check("middle of the ring", lambda: sorted(ring_neighbours(5, 10)) == [4, 6])
+check("the ends are joined", lambda: sorted(ring_neighbours(0, 10)) == [1, 9] and sorted(ring_neighbours(9, 10)) == [0, 8])
+@@md
+## Exercise 2: one time step
+
+`state` is a list of 0, 1 and 2. `friends[i]` is the list of people that person `i` meets. Change `state` in place.
+
+Make the list of ill people *before* the loop. Otherwise somebody infected in this step could pass it on in the same step.
+@@exercise
+def epidemic_step(state, friends, alpha, beta, rng):
+    ill = [i for i, s in enumerate(state) if s == 1]
+    for i in ill:
+        for j in friends[i]:
+            if state[j] == 0 and rng.random() < alpha:
+                state[j] = 1
+        if rng.random() < beta:
+            state[i] = 2
+@@stub
+def epidemic_step(state, friends, alpha, beta, rng):
+    ill = [i for i, s in enumerate(state) if s == 1]
+    ...  # your code here
+@@check
+def one_step(state, alpha, beta):
+    state = list(state)
+    friends = [[(i - 1) % len(state), (i + 1) % len(state)] for i in range(len(state))]
+    epidemic_step(state, friends, alpha, beta, np.random.default_rng(0))
+    return state
+
+check("alpha=1: infects both neighbours and nobody else", lambda: one_step([0, 0, 0, 1, 0, 0, 0], 1, 0) == [0, 0, 1, 1, 1, 0, 0])
+check("beta=1: the ill person recovers", lambda: one_step([0, 0, 0, 1, 0, 0, 0], 0, 1) == [0, 0, 0, 2, 0, 0, 0])
+check("recovered people stay immune", lambda: one_step([2, 1, 2, 0], 1, 0) == [2, 1, 2, 0])
+@@md
+## Experiment A: the ring protects itself
+
+On a ring the illness can only move along two fronts. Each front survives one more person with probability
+
+`T = alpha / (alpha + beta − alpha·beta)`
+
+so on a long ring the average number of people ever infected is `1 + 2T/(1 − T)`. It does not depend on how many people there are.
+@@code
+def outbreak(friends, alpha, beta, rng):
+    """Run until nobody is ill. Return how many people were ever infected."""
+    state = [0] * len(friends)
+    state[rng.integers(len(friends))] = 1
+    while 1 in state:
+        epidemic_step(state, friends, alpha, beta, rng)
+    return sum(s == 2 for s in state)
+
+rng = np.random.default_rng(2)
+size, alpha, beta = 200, 0.2, 0.2
+ring = [ring_neighbours(i, size) for i in range(size)]
+runs = [outbreak(ring, alpha, beta, rng) for _ in range(1500)]
+T = alpha / (alpha + beta - alpha * beta)
+print(f"simulation: {np.mean(runs):.2f} people    theory: {1 + 2*T/(1-T):.2f} people")
+@@md
+## Experiment B: add a few shortcuts
+
+Now some people get one extra friend anywhere on the ring. Nothing about the illness changes.
+@@code
+def add_shortcuts(friends, how_many, rng):
+    new = [list(f) for f in friends]
+    for _ in range(how_many):
+        a, b = rng.choice(len(new), 2, replace=False)
+        new[a].append(int(b)); new[b].append(int(a))
+    return new
+
+shortcuts = [0, 10, 20, 40, 60, 80, 120, 160, 200]
+average = [np.mean([outbreak(add_shortcuts(ring, k, rng), 0.3, 0.2, rng) for _ in range(120)]) for k in shortcuts]
+
+plt.figure(figsize=(6.5, 3.6))
+plt.plot(shortcuts, average, "o-")
+plt.xlabel("number of shortcuts in a ring of 200"); plt.ylabel("average number infected")
+plt.title("A few long-distance friendships change everything")
+plt.tight_layout(); plt.show()
+@@question
+In Experiment A, what happens to the average outbreak if the ring has 2000 people instead of 200?
+@@answer
+Almost nothing. The two fronts die out after a few people, long before they notice the size of the ring. You can see this in the formula: `size` is not in it.
+@@question
+Why do shortcuts matter so much more than raising `alpha` a little on the plain ring?
+@@answer
+On the ring, one recovery at the right moment stops a front for good, because there is no way around. A shortcut starts a new pair of fronts in untouched territory, so the outbreak can grow faster than it dies out.
+@@md
+**Go further.** You have 20 vaccines. Compare giving them to random people with giving them to the people who have shortcuts.

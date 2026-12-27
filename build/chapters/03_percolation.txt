@@ -1,0 +1,100 @@
+title: Percolation: when does water get through?
+minutes: 60
+level: Intermediate
+needs: 2D arrays, while loops, stacks
+concept: connected clusters, thresholds, finite size
+origin: Percolation-Simulation
+url: https://github.com/MohiMozaffari/Percolation-Simulation
+@@md
+Pour water on a block of porous rock. If there are only a few holes it stays on top. If there are many it runs through. Somewhere in between, a tiny change in the number of holes decides everything.
+
+**The model**
+
+- Take an L × L grid. Every cell is open with probability `p`.
+- Water enters at the top and moves between open cells that share a side.
+- If it reaches the bottom row, the grid *percolates*.
+
+My first version explored the grid with a function that calls itself, and I had to raise Python's recursion limit to make it run. Here we use a list of cells still to visit, which has no such limit.
+@@md
+## Exercise 1: pour the water
+
+Return a boolean array that is `True` for every open cell the water reaches from the top row.
+
+Keep a list `todo`. Take a cell out, look at its four neighbours, and add the open ones that are still dry.
+@@exercise
+def pour(open_cells):
+    L = len(open_cells)
+    wet = np.zeros((L, L), bool)
+    todo = [(0, c) for c in range(L) if open_cells[0, c]]
+    for cell in todo:
+        wet[cell] = True
+    while todo:
+        r, c = todo.pop()
+        for r2, c2 in [(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)]:
+            if 0 <= r2 < L and 0 <= c2 < L and open_cells[r2, c2] and not wet[r2, c2]:
+                wet[r2, c2] = True
+                todo.append((r2, c2))
+    return wet
+@@stub
+def pour(open_cells):
+    L = len(open_cells)
+    wet = np.zeros((L, L), bool)
+    todo = [(0, c) for c in range(L) if open_cells[0, c]]
+    for cell in todo:
+        wet[cell] = True
+    while todo:
+        r, c = todo.pop()
+        ...  # your code here
+    return wet
+@@check
+snake = np.array([[1,0,0,0],[1,1,1,0],[0,0,1,0],[0,1,1,0]], bool)
+split = np.array([[1,1,0],[0,0,0],[1,1,1]], bool)
+diagonal = np.array([[1,0],[0,1]], bool)
+check("follows a winding path", lambda: np.array_equal(pour(snake), snake))
+check("stops at a closed row", lambda: pour(split).sum() == 2)
+check("does not cut corners", lambda: not pour(diagonal)[1, 1])
+@@md
+## Exercise 2: did it get through?
+@@exercise
+def percolates(open_cells):
+    return bool(pour(open_cells)[-1].any())
+@@stub
+def percolates(open_cells):
+    ...  # your code here
+@@check
+check("winding path gets through", lambda: percolates(snake) is True)
+check("closed row does not", lambda: percolates(split) is False)
+@@md
+## Experiment A: three rocks
+@@code
+rng = np.random.default_rng(4)
+noise = rng.random((80, 80))
+fig, ax = plt.subplots(1, 3, figsize=(10, 3.6))
+for a, p in zip(ax, [0.50, 0.59, 0.66]):
+    rock = noise < p
+    a.imshow(rock.astype(int) + pour(rock), cmap="Blues", vmax=2.4); a.axis("off")
+    a.set_title(f"p = {p:.2f}: " + ("gets through" if percolates(rock) else "stuck"))
+plt.tight_layout(); plt.show()
+@@md
+## Experiment B: find the threshold
+
+One rock tells you very little, because the next one might behave differently. So we make many rocks for each `p` and count.
+@@code
+ps = np.linspace(0.45, 0.75, 16)
+plt.figure(figsize=(6.5, 3.8))
+for L, runs in [(8, 400), (20, 200), (50, 100)]:
+    share = [np.mean([percolates(rng.random((L, L)) < p) for _ in range(runs)]) for p in ps]
+    plt.plot(ps, share, "o-", ms=4, label=f"L = {L}")
+plt.axvline(0.5927, color="k", ls="--", lw=1, label="known threshold 0.5927")
+plt.xlabel("p, chance that a cell is open"); plt.ylabel("share of rocks that percolate"); plt.legend()
+plt.tight_layout(); plt.show()
+@@question
+What changes as the grid gets bigger, and what would the curve look like for an infinite grid?
+@@answer
+The curve gets steeper. On an infinite grid it becomes a jump: below about 0.5927 water never gets through, above it it always does. That number has been measured by simulation. No exact formula is known for it on this grid.
+@@question
+In my first script I set p = 0.57 and looked at one picture. What could I conclude about the threshold from that?
+@@answer
+Very little. At p = 0.57 on a finite grid some rocks percolate and some don't. You need many runs for each p, several values of p, and more than one grid size.
+@@md
+**Go further.** Swap the rock for a forest: `p` is the density of trees and the water is fire. You may cut 30 trees before the fire starts. Where do you cut?

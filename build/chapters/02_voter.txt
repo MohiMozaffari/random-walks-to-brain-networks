@@ -1,0 +1,102 @@
+title: The voter model
+minutes: 45
+level: Beginner
+needs: 2D arrays, loops, chapter 1
+concept: consensus, conservation on average
+origin: Voter-Model-Simulation
+url: https://github.com/MohiMozaffari/Voter-Model-Simulation
+@@md
+Imagine a grid of people who have no opinions of their own. They just copy each other. Nobody argues, nobody is more convincing. Does the grid ever agree?
+
+In my original simulation there are eight opinions on a 32 × 32 grid, and you watch the coloured patches fight. We keep the same rule and ask a question that has an exact answer.
+
+**The model**
+
+- Pick a random person, and one of the eight people around them.
+- The neighbour takes over that person's opinion.
+- The grid wraps around at the edges, like the ring in chapter 1.
+@@md
+## Exercise 1: one copy event
+
+`(r, c)` is the chosen person and `(dr, dc)` points to the neighbour. The neighbour takes the opinion at `(r, c)`. Remember the wrap-around.
+@@exercise
+def copy_opinion(grid, r, c, dr, dc):
+    N = len(grid)
+    grid[(r + dr) % N, (c + dc) % N] = grid[r, c]
+@@stub
+def copy_opinion(grid, r, c, dr, dc):
+    ...  # your code here
+@@check
+def after_copy(r, c, dr, dc):
+    g = np.zeros((4, 4), int); g[r, c] = 7
+    copy_opinion(g, r, c, dr, dc)
+    return g
+
+check("neighbour takes the opinion", lambda: after_copy(1, 1, 0, 1)[1, 2] == 7)
+check("only one cell changed", lambda: (after_copy(1, 1, 0, 1) == 7).sum() == 2)
+check("wraps around the corner", lambda: after_copy(3, 3, 1, 1)[0, 0] == 7)
+@@md
+## Exercise 2: count the votes
+
+Return a dictionary such as `{0: 12, 3: 4}` with how many people hold each opinion. In my first version I wrote the counting loop by hand. `np.unique` has an option that does it for you.
+@@exercise
+def count_votes(grid):
+    values, counts = np.unique(grid, return_counts=True)
+    return {int(v): int(n) for v, n in zip(values, counts)}
+@@stub
+def count_votes(grid):
+    ...  # your code here
+@@check
+check("counts a small grid", lambda: count_votes(np.array([[0, 3], [3, 3]])) == {0: 1, 3: 3})
+@@md
+## Experiment A: watch the patches grow
+@@code
+MOVES = [(-1,-1), (-1,0), (-1,1), (0,-1), (0,1), (1,-1), (1,0), (1,1)]
+
+def run_voter(grid, n_events, rng):
+    N = len(grid)
+    rows, cols = rng.integers(N, size=(2, n_events))
+    for r, c, m in zip(rows, cols, rng.integers(8, size=n_events)):
+        copy_opinion(grid, r, c, *MOVES[m])
+
+rng = np.random.default_rng(3)
+grid = rng.integers(8, size=(32, 32))
+fig, ax = plt.subplots(1, 4, figsize=(11, 3))
+for a, sweeps in zip(ax, [0, 10, 50, 200]):
+    run_voter(grid, sweeps * 32 * 32, rng)
+    a.imshow(grid, cmap="cubehelix", vmin=0, vmax=8); a.axis("off")
+    a.set_title(f"+{sweeps} sweeps, {len(count_votes(grid))} opinions left", fontsize=9)
+plt.tight_layout(); plt.show()
+@@md
+## Experiment B: who wins?
+
+Take two opinions on a small grid. Opinion 1 starts with a share `x`. Run until everybody agrees, many times, and record how often opinion 1 wins.
+
+Guess the curve before you run it. A steep S shape, because the majority snowballs? Something else?
+@@code
+def opinion_1_wins(share, rng, N=6):
+    grid = np.zeros(N * N, int)
+    grid[:round(share * N * N)] = 1
+    rng.shuffle(grid)
+    grid = grid.reshape(N, N)
+    while 0 < grid.sum() < N * N:
+        run_voter(grid, 40, rng)
+    return grid[0, 0] == 1
+
+shares = np.array([0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9])
+wins = [np.mean([opinion_1_wins(s, rng) for _ in range(300)]) for s in shares]
+plt.figure(figsize=(4.6, 3.8))
+plt.plot([0, 1], [0, 1], "k--", lw=1, label="wins = starting share")
+plt.plot(shares, wins, "o", label="simulation")
+plt.xlabel("starting share of opinion 1"); plt.ylabel("how often it wins"); plt.legend()
+plt.tight_layout(); plt.show()
+@@question
+The points fall on a straight line. Why is there no snowball effect for the majority?
+@@answer
+Only pairs with different opinions change anything. In such a pair, each side is equally likely to be the one that gets copied, so the expected share of opinion 1 never moves. At the end the share is 0 or 1, and its average must still be the starting share. So the chance of winning equals the starting share.
+@@question
+An opinion held by 10% of people can win everything here. Is that a statement about real elections?
+@@answer
+No. It is a statement about this rule, in which people only copy and nobody has a reason for an opinion. It is useful as a baseline: if real data look like this model, copying alone could explain them. If they don't, something else is going on.
+@@md
+**Go further.** Add three "zealots" who never change their mind. How does the straight line change?

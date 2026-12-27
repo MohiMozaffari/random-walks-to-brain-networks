@@ -1,0 +1,123 @@
+title: The sandpile: small causes, any size of effect
+minutes: 60
+level: Intermediate
+needs: 2D arrays, while loops, chapter 4
+concept: avalanches, self-organised criticality, heavy tails
+origin: Sandpile-Simulation
+url: https://github.com/MohiMozaffari/Sandpile-Simulation
+@@md
+In the Ising model you had to turn a knob, the temperature, to reach the interesting point. The sandpile gets there without anyone touching a knob. That idea is called *self-organised criticality*, and people have used it to think about earthquakes, forest fires and activity in the brain.
+
+**The model** (Bak, Tang and Wiesenfeld, 1987)
+
+- Every cell holds some grains of sand.
+- Drop one grain on a random cell.
+- A cell with 4 or more grains topples: it loses 4 and each side neighbour gets 1.
+- Sand that falls over the edge is gone.
+- Keep going until every cell has fewer than 4. All that toppling is one *avalanche*.
+@@md
+## Exercise 1: topple until quiet
+
+Change `pile` in place and return the number of topplings.
+
+Be careful at the edges. There is no wrap-around this time: the sand has to be able to leave.
+@@exercise
+def relax(pile):
+    topplings = 0
+    while True:
+        unstable = (pile >= 4).astype(int)
+        if not unstable.any():
+            return topplings
+        topplings += int(unstable.sum())
+        pile -= 4 * unstable
+        pile[1:, :] += unstable[:-1, :]
+        pile[:-1, :] += unstable[1:, :]
+        pile[:, 1:] += unstable[:, :-1]
+        pile[:, :-1] += unstable[:, 1:]
+@@stub
+def relax(pile):
+    topplings = 0
+    while True:
+        unstable = (pile >= 4).astype(int)
+        if not unstable.any():
+            return topplings
+        ...  # your code here
+        break  # delete this line when your loop works
+@@check
+def relaxed(p):
+    p = np.array(p); n = relax(p)
+    return p.tolist(), n
+
+check("one toppling in the middle", lambda: relaxed([[0,0,0],[0,4,0],[0,0,0]]) == ([[0,1,0],[1,0,1],[0,1,0]], 1))
+check("a corner loses two grains over the edge", lambda: relaxed([[4,0],[0,0]]) == ([[0,1],[1,0]], 1))
+check("a chain reaction", lambda: relaxed([[4,3],[0,0]]) == ([[1,0],[1,1]], 2))
+@@md
+## Exercise 2: does the order matter?
+
+You toppled all unstable cells together. Write a version that topples one randomly chosen unstable cell at a time, and compare. This one can be slow.
+@@exercise
+def relax_one_by_one(pile, rng):
+    topplings, L = 0, len(pile)
+    while (pile >= 4).any():
+        r, c = rng.choice(np.argwhere(pile >= 4))
+        pile[r, c] -= 4
+        topplings += 1
+        for r2, c2 in [(r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)]:
+            if 0 <= r2 < L and 0 <= c2 < L:
+                pile[r2, c2] += 1
+    return topplings
+@@stub
+def relax_one_by_one(pile, rng):
+    ...  # your code here
+@@check
+def same_result():
+    rng = np.random.default_rng(0)
+    a = rng.integers(0, 9, (8, 8)); b = a.copy()
+    return relax(a) == relax_one_by_one(b, rng) and np.array_equal(a, b) and a.max() < 4
+
+check("same final pile, same number of topplings", same_result)
+@@md
+The result is identical, whatever the order. The model is called *abelian* for this reason, and it is why the fast version is allowed.
+
+## Experiment: how big are the avalanches?
+@@code
+rng = np.random.default_rng(6)
+L, grains = 40, 30000
+pile = rng.integers(0, 4, (L, L))
+sizes = []
+for g in range(grains):
+    r, c = rng.integers(L, size=2)
+    pile[r, c] += 1
+    sizes.append(relax(pile))
+sizes = np.array(sizes[5000:])   # the first grains only settle the pile
+sizes = sizes[sizes > 0]
+
+edges = np.logspace(0, np.log10(sizes.max() + 1), 22)
+counts, _ = np.histogram(sizes, bins=edges)
+widths = np.diff(edges); centres = np.sqrt(edges[1:] * edges[:-1])
+density = counts / widths / counts.sum()
+fit = (centres > 3) & (centres < 300) & (counts > 0)
+slope, shift = np.polyfit(np.log10(centres[fit]), np.log10(density[fit]), 1)
+
+fig, ax = plt.subplots(1, 2, figsize=(10, 3.8))
+im = ax[0].imshow(pile, cmap="YlOrBr", vmin=0, vmax=3); ax[0].axis("off"); ax[0].set_title("the pile at the end")
+plt.colorbar(im, ax=ax[0], ticks=range(4), label="grains")
+ax[1].loglog(centres[counts > 0], density[counts > 0], "o")
+ax[1].loglog(centres[fit], 10 ** (slope * np.log10(centres[fit]) + shift), "k--", label=f"slope {slope:.2f}")
+ax[1].set(xlabel="avalanche size (topplings)", ylabel="probability density"); ax[1].legend()
+plt.tight_layout(); plt.show()
+print("median size:", int(np.median(sizes)), "   mean size:", round(sizes.mean()), "   largest:", sizes.max())
+@@question
+The mean avalanche is far bigger than the median. What does that tell you about "a typical avalanche"?
+@@answer
+There isn't one. Most avalanches are tiny, and a few enormous ones do most of the work and pull the mean up. With such a heavy tail, a single average hides the interesting part.
+@@question
+The points bend down on the right. Is the power law wrong?
+@@answer
+That is the edge of the grid. An avalanche can't keep growing once the sand reaches the border and falls off. Try L = 20 and L = 60 and the bend moves.
+@@question
+A friend plots brain data, gets a straight line on log-log paper, and says the brain is critical. What do you ask?
+@@answer
+How many decades the line covers, whether other heavy-tailed distributions such as a log-normal fit just as well, how the bins and the threshold were chosen, and what else critical systems should show that was also checked. A straight line on log-log axes is a hint, not proof.
+@@md
+**Go further.** Make the pile lose sand inside the grid as well: every topple destroys one grain with probability 0.05. What happens to the large avalanches?
