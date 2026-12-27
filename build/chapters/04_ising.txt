@@ -3,6 +3,8 @@ minutes: 75
 level: Intermediate
 needs: 2D arrays, probability, chapter 2
 concept: energy, temperature, phase transitions
+builds: a Metropolis Monte Carlo sampler
+used: magnets, optimisation, Bayesian statistics
 origin: 2D-Ising-Model-Simulation, 2D_Ising_Simulation_CPP
 url: https://github.com/MohiMozaffari/2D-Ising-Model-Simulation
 @@md
@@ -77,7 +79,7 @@ for a, T in zip(ax, [1.5, 2.27, 4.0]):
     spins = np.ones((40, 40), int)
     for _ in range(150):
         sweep(spins, T)
-    a.imshow(spins, cmap="gray", vmin=-1, vmax=1); a.set(xticks=[], yticks=[], title=f"T = {T}")
+    a.imshow(spins, cmap="Purples", vmin=-1, vmax=1); a.set(xticks=[], yticks=[], title=f"T = {T}")
 plt.tight_layout(); plt.show()
 @@md
 ## Experiment B: measure the transition

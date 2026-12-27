@@ -3,6 +3,8 @@ minutes: 45
 level: Beginner
 needs: 2D arrays, loops, chapter 1
 concept: consensus, conservation on average
+builds: a simulator of people who copy each other
+used: a baseline for data on opinions, languages or fashions
 origin: Voter-Model-Simulation
 url: https://github.com/MohiMozaffari/Voter-Model-Simulation
 @@md
@@ -64,7 +66,7 @@ grid = rng.integers(8, size=(32, 32))
 fig, ax = plt.subplots(1, 4, figsize=(11, 3))
 for a, sweeps in zip(ax, [0, 10, 50, 200]):
     run_voter(grid, sweeps * 32 * 32, rng)
-    a.imshow(grid, cmap="cubehelix", vmin=0, vmax=8); a.axis("off")
+    a.imshow(grid, cmap="viridis", vmin=0, vmax=8); a.axis("off")
     a.set_title(f"+{sweeps} sweeps, {len(count_votes(grid))} opinions left", fontsize=9)
 plt.tight_layout(); plt.show()
 @@md

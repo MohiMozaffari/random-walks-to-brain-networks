@@ -3,6 +3,8 @@ minutes: 60
 level: Intermediate
 needs: 2D arrays, while loops, chapter 4
 concept: avalanches, self-organised criticality, heavy tails
+builds: an avalanche simulator and a histogram for heavy-tailed data
+used: earthquakes, city sizes, bursts of activity in the brain
 origin: Sandpile-Simulation
 url: https://github.com/MohiMozaffari/Sandpile-Simulation
 @@md
@@ -100,7 +102,7 @@ fit = (centres > 3) & (centres < 300) & (counts > 0)
 slope, shift = np.polyfit(np.log10(centres[fit]), np.log10(density[fit]), 1)
 
 fig, ax = plt.subplots(1, 2, figsize=(10, 3.8))
-im = ax[0].imshow(pile, cmap="YlOrBr", vmin=0, vmax=3); ax[0].axis("off"); ax[0].set_title("the pile at the end")
+im = ax[0].imshow(pile, cmap="Purples", vmin=0, vmax=3); ax[0].axis("off"); ax[0].set_title("the pile at the end")
 plt.colorbar(im, ax=ax[0], ticks=range(4), label="grains")
 ax[1].loglog(centres[counts > 0], density[counts > 0], "o")
 ax[1].loglog(centres[fit], 10 ** (slope * np.log10(centres[fit]) + shift), "k--", label=f"slope {slope:.2f}")
@@ -119,5 +121,14 @@ That is the edge of the grid. An avalanche can't keep growing once the sand reac
 A friend plots brain data, gets a straight line on log-log paper, and says the brain is critical. What do you ask?
 @@answer
 How many decades the line covers, whether other heavy-tailed distributions such as a log-normal fit just as well, how the bins and the threshold were chosen, and what else critical systems should show that was also checked. A straight line on log-log axes is a hint, not proof.
+@@md
+## Use it on your own data
+
+Any list of positive sizes will do: file sizes, song play counts, followers. Replace `sizes` with your numbers and reuse the histogram above.
+
+```python
+sizes = np.loadtxt("my_sizes.txt")      # one number per line
+edges = np.logspace(np.log10(sizes.min()), np.log10(sizes.max() * 1.001), 20)
+```
 @@md
 **Go further.** Make the pile lose sand inside the grid as well: every topple destroys one grain with probability 0.05. What happens to the large avalanches?

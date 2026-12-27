@@ -15,6 +15,9 @@ REPO = "MohiMozaffari/random-walks-to-brain-networks"
 SETUP = '''import numpy as np
 import matplotlib.pyplot as plt
 
+plt.rcParams["axes.prop_cycle"] = plt.cycler(color=["#6C3FC5", "#1B9AAA", "#E08E00", "#3D2C6B"])
+plt.rcParams.update({"axes.spines.top": False, "axes.spines.right": False})
+
 unfinished = set()
 
 def check(what, test):
@@ -47,6 +50,7 @@ def notebook(meta, blocks, solved):
     title = f"# {meta['n']}. {meta['title']}" + (" (solutions)" if solved else "")
     cells = [md(f"{title}\n\n[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)]({colab})\n\n"
                 f"**Level:** {meta['level']} · **Time:** about {meta['minutes']} min · **You need:** {meta['needs']}\n\n"
+                f"**You will build:** {meta['builds']}\n\n**Useful for:** {meta['used']}\n\n"
                 f"**Based on:** [{meta['origin']}]({meta['url']})"),
              code(SETUP)]
     q = 0

@@ -3,6 +3,8 @@ minutes: 60
 level: Advanced
 needs: chapter 4, matrices
 concept: networks, coevolution, symmetry
+builds: a network in which people and relations both change
+used: social networks, alliances and rivalries between groups
 origin: Coevolutionary-Simulation
 url: https://github.com/MohiMozaffari/Coevolutionary-Simulation
 @@md

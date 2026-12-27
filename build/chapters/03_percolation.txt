@@ -3,6 +3,8 @@ minutes: 60
 level: Intermediate
 needs: 2D arrays, while loops, stacks
 concept: connected clusters, thresholds, finite size
+builds: a flood fill that finds connected regions
+used: porous rock, forest fires, finding objects in an image
 origin: Percolation-Simulation
 url: https://github.com/MohiMozaffari/Percolation-Simulation
 @@md
@@ -72,7 +74,7 @@ noise = rng.random((80, 80))
 fig, ax = plt.subplots(1, 3, figsize=(10, 3.6))
 for a, p in zip(ax, [0.50, 0.59, 0.66]):
     rock = noise < p
-    a.imshow(rock.astype(int) + pour(rock), cmap="Blues", vmax=2.4); a.axis("off")
+    a.imshow(rock.astype(int) + pour(rock), cmap="Purples", vmax=2.4); a.axis("off")
     a.set_title(f"p = {p:.2f}: " + ("gets through" if percolates(rock) else "stuck"))
 plt.tight_layout(); plt.show()
 @@md

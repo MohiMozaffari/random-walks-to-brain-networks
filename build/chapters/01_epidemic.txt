@@ -3,6 +3,8 @@ minutes: 45
 level: Beginner
 needs: loops, lists, modulo
 concept: infection chains, shortcuts, small worlds
+builds: an outbreak simulator that runs on any contact network
+used: comparing vaccination plans, rumours, computer viruses
 origin: Simple_Disease_Transmission_Simulation (C++)
 url: https://github.com/MohiMozaffari/Simple_Disease_Transmission_Simulation
 @@md

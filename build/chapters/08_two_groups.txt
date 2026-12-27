@@ -3,6 +3,8 @@ minutes: 60
 level: Advanced
 needs: chapter 7 (its functions are given here)
 concept: permutation tests, multiple comparisons
+builds: a permutation test and a Holm correction you can reuse
+used: A/B tests, clinical groups, any study that measures many things
 origin: M.Sc. thesis and NeuroPHorm
 url: https://github.com/MohiMozaffari/TDA-Brain-ASD-Thesis
 @@md
@@ -123,5 +125,16 @@ Not reliably. A difference between averages and a good prediction for one person
 Your corrected p-value is 0.3. Did you show that the groups are the same?
 @@answer
 No. You showed that these data can't tell them apart. With few people, or noisy signals, a real difference can stay hidden. Report the size of the difference and its uncertainty along with p.
+@@md
+## Use it on your own data
+
+Put one column per feature in a file for each group, with one row per person. Then test every feature and correct all of them together.
+
+```python
+A = np.loadtxt("group_a.csv", delimiter=",", ndmin=2)
+B = np.loadtxt("group_b.csv", delimiter=",", ndmin=2)
+p = [permutation_p(A[:, k], B[:, k], rng, 9999) for k in range(A.shape[1])]
+print(holm(p))
+```
 @@md
 **Go further.** Keep the difference between the groups and change the number of people to 8, 20 and 50. For each, run 100 studies. How often is p below 0.05? That number is the *power* of the study.

@@ -3,6 +3,8 @@ minutes: 30
 level: Beginner
 needs: loops, functions, NumPy arrays
 concept: randomness, averages, scaling
+builds: a simulator for thousands of random walkers
+used: diffusion, noise in measurements, simple models of prices
 origin: Computational-Physics, exercise set 7
 url: https://github.com/MohiMozaffari/Computational-Physics
 @@md
